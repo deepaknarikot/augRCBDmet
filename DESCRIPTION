@@ -13,3 +13,5 @@ Config/roxygen2/version: 8.1.2
 Encoding: UTF-8
 Roxygen: list(markdown = TRUE)
 License: MIT + file LICENSE
+URL: https://github.com/deepaknarikot/augRCBDmet
+BugReports: https://github.com/deepaknarikot/augRCBDmet/issues
