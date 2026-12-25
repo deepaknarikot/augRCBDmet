@@ -87,7 +87,7 @@ fit_aug_met <- function(x,
 
   for (tr in trait_vec) {
     tr_res <- .fit_one_met_trait(
-      df = x\$data,
+      df = x$data,
       envs = envs,
       trait = tr,
       method = method,
@@ -100,9 +100,9 @@ fit_aug_met <- function(x,
 
     overview_rows[[length(overview_rows) + 1L]] <- data.frame(
       trait = tr,
-      method = tr_res\$method_used,
-      n_env = length(tr_res\$envs_used),
-      n_geno = nrow(tr_res\$means),
+      method = tr_res$method_used,
+      n_env = length(tr_res$envs_used),
+      n_geno = nrow(tr_res$means),
       mse_ratio = round(tr_res$heterogeneity$mse_ratio, 2),
       bartlett_p = signif(tr_res$heterogeneity$p_value, 3),
       h2_gen_pct = round(100 * tr_res$heritability$h2_generalized, 2),
@@ -164,9 +164,9 @@ get_means <- function(fit, what = c("blue", "blup", "env_blue"), wide = FALSE) {
     if (what != "blue") {
       cli::cli_abort("{.arg what} = {.val {what}} is only available for {.cls aug_met} objects.")
     }
-    long_list <- lapply(fit\$traits, function(tr) {
+    long_list <- lapply(fit$traits, function(tr) {
       m <- fit$results[[tr]]$means[, c("trt", "type", "raw_mean", "adj_mean", "rank"), drop = FALSE]
-      m\$trait <- tr
+      m$trait <- tr
       m
     })
     long_df <- do.call(rbind, long_list)
@@ -177,9 +177,9 @@ get_means <- function(fit, what = c("blue", "blup", "env_blue"), wide = FALSE) {
 
   if (inherits(fit, "aug_met")) {
     if (what == "env_blue") {
-      env_list <- lapply(fit\$traits, function(tr) {
+      env_list <- lapply(fit$traits, function(tr) {
         m <- fit$results[[tr]]$env_means
-        m\$trait <- tr
+        m$trait <- tr
         m
       })
       out <- do.call(rbind, env_list)
@@ -187,9 +187,9 @@ get_means <- function(fit, what = c("blue", "blup", "env_blue"), wide = FALSE) {
       return(out)
     }
     val_col <- if (what == "blue") "blue" else "blup"
-    long_list <- lapply(fit\$traits, function(tr) {
+    long_list <- lapply(fit$traits, function(tr) {
       m <- fit$results[[tr]]$means
-      m\$trait <- tr
+      m$trait <- tr
       m
     })
     long_df <- do.call(rbind, long_list)
@@ -203,13 +203,13 @@ get_means <- function(fit, what = c("blue", "blup", "env_blue"), wide = FALSE) {
 
 #' @export
 print.aug_met <- function(x, ...) {
-  cli::cli_h3("Multi-Environment Augmented RCBD ({length(x\$envs)} environments)")
+  cli::cli_h3("Multi-Environment Augmented RCBD ({length(x$envs)} environments)")
   cli::cli_ul(c(
-    "Environments: {paste(x\$envs, collapse = ', ')}",
-    "Traits analyzed: {length(x\$traits)} | Method: {x$meta$method}"
+    "Environments: {paste(x$envs, collapse = ', ')}",
+    "Traits analyzed: {length(x$traits)} | Method: {x$meta$method}"
   ))
   cat("\n")
-  print(x\$overview, row.names = FALSE)
+  print(x$overview, row.names = FALSE)
   cli::cli_text("")
   cli::cli_text("Use {.code summary(fit)} for GxE ANOVA, variance components, and ranked BLUEs/BLUPs.")
   invisible(x)
@@ -236,29 +236,29 @@ summary.aug_met <- function(object, trait = NULL, top_n = 10L, ...) {
   }
 
   for (tr in show_traits) {
-    r <- object\$results[[tr]]
-    cli::cli_h2("Trait: {tr} (MET: {r\$method_used})")
+    r <- object$results[[tr]]
+    cli::cli_h2("Trait: {tr} (MET: {r$method_used})")
 
     cli::cli_h3("1. Within-Environment Summary & Error Variance Audit")
-    print(r\$env_summary, row.names = FALSE)
-    h <- r\$heterogeneity
-    if (isTRUE(h\$heterogeneous)) {
+    print(r$env_summary, row.names = FALSE)
+    h <- r$heterogeneity
+    if (isTRUE(h$heterogeneous)) {
       cli::cli_alert_warning(
         "Heterogeneous error variances detected (max/min MSE = {round(h$mse_ratio, 2)}, Bartlett p = {signif(h$p_value, 3)}); inverse-variance weighted two-stage estimates are preferred."
       )
-    } else if (!is.na(h\$p_value)) {
+    } else if (!is.na(h$p_value)) {
       cli::cli_alert_success(
         "Error variances appear homogeneous (max/min MSE = {round(h$mse_ratio, 2)}, Bartlett p = {signif(h$p_value, 3)})."
       )
     }
 
-    if (!is.null(r\$anova_combined)) {
+    if (!is.null(r$anova_combined)) {
       cli::cli_h3("2. Combined Weighted GxE ANOVA (Stage 2)")
-      print(r\$anova_combined, row.names = FALSE)
+      print(r$anova_combined, row.names = FALSE)
     }
 
     cli::cli_h3("3. Variance Components & Generalized Heritability")
-    print(r\$var_components, row.names = FALSE)
+    print(r$var_components, row.names = FALSE)
     cli::cli_bullets(c(
       "*" = sprintf(
         "Generalized H2 (%s): %.2f%%",
@@ -268,7 +268,7 @@ summary.aug_met <- function(object, trait = NULL, top_n = 10L, ...) {
     ))
 
     cli::cli_h3("4. Top {min(top_n, nrow(r$means))} Genotypes (of {nrow(r$means)})")
-    print(utils::head(r\$means, top_n), row.names = FALSE)
+    print(utils::head(r$means, top_n), row.names = FALSE)
   }
   invisible(object)
 }
@@ -345,9 +345,10 @@ summary.aug_met <- function(object, trait = NULL, top_n = 10L, ...) {
 
   # Normalize weights to mean 1 so Sum Sq / Mean Sq stay in trait units
   w_mean <- mean(s2_df$weight)
-  s2_df$w_norm <- s2_df$weight / w_mean
+  w_vec <- s2_df$weight / w_mean
+  s2_df$w_norm <- w_vec
 
-  fit_s2 <- stats::lm(adj_mean ~ env + trt, data = s2_df, weights = s2_df$w_norm)
+  fit_s2 <- stats::lm(adj_mean ~ env + trt, data = s2_df, weights = w_vec)
   a_s2 <- stats::anova(fit_s2)
 
   df_env <- as.integer(a_s2["env", "Df"])
@@ -363,8 +364,8 @@ summary.aug_met <- function(object, trait = NULL, top_n = 10L, ...) {
   ms_ge <- if (df_ge > 0L) a_s2["Residuals", "Mean Sq"] else NA_real_
 
   # Test GxE against pooled Stage-1 error using exact unnormalized inverse-variance Q_ge
-  df_err_pooled <- sum(env_summary\$df_err)
-  q_ge <- sum(s2_df\$weight * stats::residuals(fit_s2)^2)
+  df_err_pooled <- sum(env_summary$df_err)
+  q_ge <- sum(s2_df$weight * stats::residuals(fit_s2)^2)
   f_ge <- if (df_ge > 0L) q_ge / df_ge else NA_real_
   p_ge <- if (!is.na(f_ge) && df_err_pooled > 0L) {
     stats::pf(f_ge, df_ge, df_err_pooled, lower.tail = FALSE)
@@ -388,8 +389,8 @@ summary.aug_met <- function(object, trait = NULL, top_n = 10L, ...) {
   )
 
   # Across-environment marginal BLUEs + SEs from weighted fixed model
-  e_lvls <- levels(s2_df\$env)
-  t_lvls <- levels(s2_df\$trt)
+  e_lvls <- levels(s2_df$env)
+  t_lvls <- levels(s2_df$trt)
   blue_res <- .marginal_means_lm(fit_s2, factor_var = "trt", over_var = "env", levels_f = t_lvls, levels_o = e_lvls)
 
   n_env_vec <- .named_tapply(s2_df$env, s2_df$trt, function(z) length(unique(z)), as.integer)
@@ -416,7 +417,7 @@ summary.aug_met <- function(object, trait = NULL, top_n = 10L, ...) {
   if (is.null(re_res)) {
     re_res <- .stage2_wls_eb(
       t_lvls = t_lvls,
-      blues = blue_res\$mean,
+      blues = blue_res$mean,
       n_env_vec = n_env_vec[t_lvls],
       ms_trt = ms_trt,
       ms_ge = ms_ge
@@ -428,13 +429,13 @@ summary.aug_met <- function(object, trait = NULL, top_n = 10L, ...) {
     trt = t_lvls,
     type = as.character(type_vec[t_lvls]),
     n_env = as.integer(n_env_vec[t_lvls]),
-    blue = as.numeric(blue_res\$mean[t_lvls]),
-    se_blue = as.numeric(blue_res\$se[t_lvls]),
-    blup = as.numeric(re_res\$blup[t_lvls]),
+    blue = as.numeric(blue_res$mean[t_lvls]),
+    se_blue = as.numeric(blue_res$se[t_lvls]),
+    blup = as.numeric(re_res$blup[t_lvls]),
     stringsAsFactors = FALSE
   )
-  means_df <- means_df[order(means_df\$blup, decreasing = TRUE), , drop = FALSE]
-  means_df\$rank <- seq_len(nrow(means_df))
+  means_df <- means_df[order(means_df$blup, decreasing = TRUE), , drop = FALSE]
+  means_df$rank <- seq_len(nrow(means_df))
   rownames(means_df) <- NULL
 
   list(
@@ -446,8 +447,8 @@ summary.aug_met <- function(object, trait = NULL, top_n = 10L, ...) {
     env_means = env_means,
     heterogeneity = hetero,
     anova_combined = anova_combined,
-    var_components = re_res\$var_components,
-    heritability = re_res\$heritability,
+    var_components = re_res$var_components,
+    heritability = re_res$heritability,
     means = means_df
   )
 }
@@ -544,8 +545,9 @@ summary.aug_met <- function(object, trait = NULL, top_n = 10L, ...) {
 }
 
 .stage2_lme4 <- function(s2_df, e_lvls, t_lvls) {
+  w_vec <- s2_df$w_norm
   m_re <- suppressMessages(suppressWarnings(
-    lme4::lmer(adj_mean ~ env + (1 | trt), data = s2_df, weights = s2_df[["w_norm"]], REML = TRUE)
+    lme4::lmer(adj_mean ~ env + (1 | trt), data = s2_df, weights = w_vec, REML = TRUE)
   ))
 
   vc <- as.data.frame(lme4::VarCorr(m_re))
@@ -647,4 +649,102 @@ summary.aug_met <- function(object, trait = NULL, top_n = 10L, ...) {
   sub$trt_env <- factor(paste(sub$trt, sub$env, sep = "::"))
 
   # Random-genotype plot-level mixed model
-  has_ge_rep <- any(table(sub$trt, sub$env) > 1L) || sum(rowSums(table(sub$trt, sub$env
+  has_ge_rep <- any(table(sub$trt, sub$env) > 1L) || sum(rowSums(table(sub$trt, sub$env) > 0L) > 1L) >= 2L
+  if (has_ge_rep && length(unique(sub$trt_env)) < nrow(sub)) {
+    m_re <- suppressMessages(suppressWarnings(
+      lme4::lmer(y ~ env + (1 | env_blk) + (1 | trt) + (1 | trt_env), data = sub, REML = TRUE)
+    ))
+  } else {
+    m_re <- suppressMessages(suppressWarnings(
+      lme4::lmer(y ~ env + (1 | env_blk) + (1 | trt), data = sub, REML = TRUE)
+    ))
+  }
+
+  vc <- as.data.frame(lme4::VarCorr(m_re))
+  get_v <- function(nm) {
+    hit <- vc$vcov[vc$grp == nm]
+    if (length(hit) > 0L) hit[1L] else 0
+  }
+  var_g <- get_v("trt")
+  var_ge <- get_v("trt_env")
+  var_blk <- get_v("env_blk")
+  var_e <- get_v("Residual")
+  v_tot <- max(var_g + var_ge + var_blk + var_e, .Machine$double.eps)
+
+  var_df <- data.frame(
+    component = c("Genotype (G)", "GxE Interaction", "Block(Env)", "Residual"),
+    variance = c(var_g, var_ge, var_blk, var_e),
+    pct_total = round(100 * c(var_g, var_ge, var_blk, var_e) / v_tot, 2),
+    stringsAsFactors = FALSE
+  )
+
+  # Marginal fixed mean + BLUPs + Cullis H2
+  fe <- lme4::fixef(m_re)
+  env_grid <- data.frame(env = factor(envs, levels = envs))
+  mu_env <- mean(as.numeric(stats::model.matrix(~ env, data = env_grid) %*% fe))
+
+  re_obj <- lme4::ranef(m_re, condVar = TRUE)$trt
+  re_vals <- stats::setNames(re_obj[, 1L], rownames(re_obj))
+  mean_pev <- mean(as.numeric(attr(re_obj, "postVar")), na.rm = TRUE)
+  h2_cullis <- if (var_g > 0) max(0, min(1, 1 - mean_pev / var_g)) else 0
+
+  # Companion fixed-genotype BLUEs (env_blk absorbs env without rank deficiency)
+  t_lvls <- levels(sub$trt)
+  fit_fe <- stats::lm(y ~ env_blk + trt, data = sub)
+  b_lvls <- levels(sub$env_blk)
+  mm_fe <- .marginal_means_lm(fit_fe, factor_var = "trt", over_var = "env_blk", levels_f = t_lvls, levels_o = b_lvls)
+
+  n_env_vec <- .named_tapply(sub$env, sub$trt, function(z) length(unique(z)), as.integer)
+  chk_any <- .named_tapply(sub$is_check, sub$trt, any, as.logical)
+  type_vec <- stats::setNames(ifelse(chk_any, "Check", "Test"), names(chk_any))
+
+  means_df <- data.frame(
+    trt = t_lvls,
+    type = as.character(type_vec[t_lvls]),
+    n_env = as.integer(n_env_vec[t_lvls]),
+    blue = as.numeric(mm_fe$mean[t_lvls]),
+    se_blue = as.numeric(mm_fe$se[t_lvls]),
+    blup = as.numeric(mu_env + re_vals[t_lvls]),
+    stringsAsFactors = FALSE
+  )
+  means_df <- means_df[order(means_df$blup, decreasing = TRUE), , drop = FALSE]
+  means_df$rank <- seq_len(nrow(means_df))
+  rownames(means_df) <- NULL
+
+  list(
+    trait = trait,
+    method_used = "single_stage_lme4",
+    envs_used = envs,
+    stage1 = stage1_fits,
+    env_summary = env_summary,
+    env_means = env_means,
+    heterogeneity = hetero,
+    anova_combined = NULL,
+    var_components = var_df,
+    heritability = list(
+      h2_generalized = h2_cullis,
+      type = "Cullis (Single-Stage REML)",
+      mean_pev = mean_pev
+    ),
+    means = means_df
+  )
+}
+
+.to_wide_means <- function(long_df, val_col) {
+  trts <- unique(long_df$trt)
+  types <- stats::setNames(long_df$type[!duplicated(long_df$trt)], trts)
+  traits <- unique(long_df$trait)
+
+  out <- data.frame(
+    trt = trts,
+    type = as.character(types[trts]),
+    stringsAsFactors = FALSE
+  )
+  for (tr in traits) {
+    sub <- long_df[long_df$trait == tr, , drop = FALSE]
+    m <- stats::setNames(sub[[val_col]], sub$trt)
+    out[[tr]] <- as.numeric(m[trts])
+  }
+  rownames(out) <- NULL
+  out
+}
