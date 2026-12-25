@@ -1,0 +1,108 @@
+---
+title: "Getting Started with augRCBDmet"
+output: rmarkdown::html_vignette
+vignette: >
+  %\VignetteIndexEntry{Getting Started with augRCBDmet}
+  %\VignetteEngine{knitr::rmarkdown}
+  %\VignetteEncoding{UTF-8}
+---
+
+```
+```
+{r setup, include = FALSE}
+knitr::opts_chunk$set(
+collapse = TRUE,
+comment = "#>",
+fig.width = 7,
+fig.height = 5
+)
+
+
+`augRCBDmet` provides an end-to-end workflow for **single-environment** and
+**multi-environment (MET)** augmented randomized complete block design (RCBD)
+trials—from messy spreadsheet ingestion and preflight diagnostics to Federer
+(1956) ANOVA, weighted two-stage or `'lme4'` mixed-model MET analysis, GGE /
+HA-GGE biplots, and automated report generation.
+
+## 1. Load and Audit Trial Data
+
+The bundled synthetic `pulse_met` dataset evaluates 32 unreplicated test lines
+and 4 replicated checks across 3 environments and 6 agronomic traits.
+
+{r ingest}
+library(augRCBDmet)
+data("pulse_met")
+
+aug <- as_aug_data(pulse_met)
+aug
+
+Before fitting models, run `diagnose_trial()` to inspect block connectivity,
+check completeness, error degrees of freedom, skewness, and outliers:
+
+{r diagnose}
+diagnose_trial(aug)
+
+
+## 2. Single-Environment Analysis (Federer 1956)
+
+Analyze any single environment across all traits at once to obtain
+Treatment-Adjusted and Block-Adjusted ANOVAs, adjusted means, 4-way SED/CD, and
+genetic variability parameters (GCV, PCV, ECV, broad-sense heritability, GA,
+and GAM):
+
+{r single}
+fit_e1 <- fit_aug_single(aug, env = "Env1", traits = c("EY", "FPF", "HSW"))
+fit_e1
+summary(fit_e1, trait = "EY", top_n = 6)
+
+
+## 3. Multi-Environment Trial (MET) Analysis
+
+Across environments, `fit_aug_met()` extracts exact Stage-1 BLUEs and
+prediction variances per environment, runs Bartlett's test for error-variance
+heterogeneity, and computes inverse-variance weighted across-environment BLUEs,
+BLUPs, variance components, and generalized heritability:
+
+{r met}
+fit_m <- fit_aug_met(aug, traits = c("EY", "HSW"), method = "two_stage", stage2_engine = "wls")
+fit_m
+summary(fit_m, trait = "EY", top_n = 6)
+
+
+Export clean genotype-by-trait tables directly for downstream QTL mapping,
+GWAS, PCA, or clustering:
+
+{r wide}
+head(get_means(fit_m, what = "blup", wide = TRUE))
+
+
+## 4. Stability Analysis and GGE Biplots
+
+Compute Finlay-Wilkinson slopes, Eberhart-Russell deviations, Wricke's
+ecovalence, and GGE or Heritability-Adjusted GGE (HA-GGE) coordinates:
+
+{r stability}
+st <- analyze_stability(fit_m, trait = "EY", scaling = "ha_gge", svp = "genotype")
+st
+
+
+{r gge-plot, eval = requireNamespace("ggplot2", quietly = TRUE)}
+plot_gge(st, type = "mean_stability", label_top = 8)
+
+
+## 5. Auto-Draft Manuscript Text and Export Reports
+
+Generate ready-to-edit *Materials & Methods* and *Results* text or export a
+self-contained report subfolder (CSV, Excel, Word, and high-DPI plots):
+
+{r report}
+cat(write_methods(fit_m))
+
+out_dir <- tempfile("augRCBDmet_demo_")
+res <- export_report(fit_m, out_dir = out_dir, formats = "csv")
+basename(res\$files)
+unlink(out_dir, recursive = TRUE)
+
+`
+
+**Green light:** Prints ~105 lines for `vignettes/getting-started.Rmd`.

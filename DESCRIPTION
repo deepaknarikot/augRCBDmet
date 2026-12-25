@@ -1,6 +1,6 @@
 Package: augRCBDmet
 Title: Single- and Multi-Environment Augmented RCBD Analysis
-Version: 0.0.0.9000
+Version: 0.1.0
 Authors@R: c(
     person(given = "Deepak", family = "Babu N", email = "deepaknarikot666@gmail.com", role = c("aut", "cre")),
     person(given = "Debjyoti", family = "Sen Gupta", email = "debgpb@gmail.com", role = "aut")
@@ -23,9 +23,15 @@ Imports:
     utils
 Suggests: 
     ggplot2,
+    knitr,
     lme4,
     officer,
     openxlsx2,
     readxl,
+    rmarkdown,
     testthat (>= 3.0.0)
 Config/testthat/edition: 3
+Depends: 
+    R (>= 3.5.0)
+LazyData: true
+VignetteBuilder: knitr
