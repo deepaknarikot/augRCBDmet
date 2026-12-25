@@ -15,3 +15,16 @@ Roxygen: list(markdown = TRUE)
 License: MIT + file LICENSE
 URL: https://github.com/deepaknarikot/augRCBDmet
 BugReports: https://github.com/deepaknarikot/augRCBDmet/issues
+Imports: 
+    cli,
+    rlang,
+    stats,
+    utils
+Suggests: 
+    ggplot2,
+    lme4,
+    officer,
+    openxlsx2,
+    readxl,
+    testthat (>= 3.0.0)
+Config/testthat/edition: 3
