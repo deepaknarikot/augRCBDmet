@@ -1,0 +1,15 @@
+Package: augRCBDmet
+Title: Single- and Multi-Environment Augmented RCBD Analysis
+Version: 0.0.0.9000
+Authors@R: c(
+    person(given = "Deepak", family = "Babu N", email = "deepaknarikot666@gmail.com", role = c("aut", "cre")),
+    person(given = "Debjyoti", family = "Sen Gupta", email = "debgpb@gmail.com", role = "aut")
+  )
+Description: Analyzes single-environment and multi-environment augmented
+    randomized complete block designs (RCBD) using Federer's classical ANOVA
+    and mixed-effects models via 'lme4', with preflight data diagnostics and
+    genetic variability summaries.
+Config/roxygen2/version: 8.1.2
+Encoding: UTF-8
+Roxygen: list(markdown = TRUE)
+License: MIT + file LICENSE
