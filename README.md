@@ -4,6 +4,7 @@
 
 <!-- badges: start -->
 
+[![DOI](https://zenodo.org/badge/DOI/10.5281/zenodo.25638248.svg)](https://doi.org/10.5281/zenodo.25638248)
 \[!\[R-CMD-check](https://github.com/deepaknarikot/augRCBDmet/actions/workflows/R-CMD-check.yaml/badge.svg)](https://github.com/deepaknarikot/augRCBDmet/actions/workflows/R-CMD-check.yaml)
 
 <!-- badges: end -->
@@ -131,3 +132,8 @@ st <- analyze\_stability(fit\_met, trait = "EY", scaling = "ha\_gge")
 plot\_gge(st, type = "mean\_stability", label\_top = 8)
 
 
+## Citation
+
+If you use `augRCBDmet` in your research, please cite it as:
+
+> Deepak Babu N (2026). *augRCBDmet: Augmented RCBD Multi-Environment Trial Analysis and GGE Biplots* (v0.1.0). Zenodo. https://doi.org/10.5281/zenodo.25638248
