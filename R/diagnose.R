@@ -40,8 +40,8 @@ diagnose_trial <- function(x, outlier_mult = 3) {
   trait_rows <- list()
   issues <- list()
 
-  add_issue <- function(env, severity, code, message) {
-    issues[[length(issues) + 1L]] <<- data.frame(
+  make_issue <- function(env, severity, code, message) {
+    data.frame(
       env = env,
       severity = severity,
       code = code,
@@ -92,7 +92,7 @@ diagnose_trial <- function(x, outlier_mult = 3) {
     env_status <- "ok"
     if (n_blk < 2L || n_chk < 2L || df_err < 1L) {
       env_status <- "error"
-      add_issue(
+      issues[[length(issues) + 1L]] <- make_issue(
         ev, "error", "insufficient_df",
         sprintf(
           "Insufficient error df (%d): need >= 2 blocks and >= 2 checks (found %d block(s), %d check(s)).",
@@ -102,7 +102,7 @@ diagnose_trial <- function(x, outlier_mult = 3) {
     }
     if (n_comp > 1L) {
       env_status <- "error"
-      add_issue(
+      issues[[length(issues) + 1L]] <- make_issue(
         ev, "error", "disconnected_blocks",
         sprintf(
           "Blocks form %d disconnected groups (not linked by shared checks); classical block adjustment is impossible.",
@@ -112,7 +112,7 @@ diagnose_trial <- function(x, outlier_mult = 3) {
     }
     if (missing_chk_cells > 0L) {
       if (env_status == "ok") env_status <- "warning"
-      add_issue(
+      issues[[length(issues) + 1L]] <- make_issue(
         ev, "warning", "incomplete_checks",
         sprintf(
           "%d missing check-by-block cell(s); fit_aug_single() will use connected OLS BLUEs instead of exact Federer closed-form.",
@@ -122,14 +122,14 @@ diagnose_trial <- function(x, outlier_mult = 3) {
     }
     if (dup_chk_cells > 0L) {
       if (env_status == "ok") env_status <- "warning"
-      add_issue(
+      issues[[length(issues) + 1L]] <- make_issue(
         ev, "warning", "duplicate_checks",
         sprintf("%d check-by-block cell(s) have > 1 plot.", dup_chk_cells)
       )
     }
     if (dup_tests > 0L) {
       if (env_status == "ok") env_status <- "warning"
-      add_issue(
+      issues[[length(issues) + 1L]] <- make_issue(
         ev, "warning", "duplicate_tests",
         sprintf("%d test entry(ies) appear more than once in this environment.", dup_tests)
       )
@@ -169,25 +169,25 @@ diagnose_trial <- function(x, outlier_mult = 3) {
       }
 
       if (length(v_obs) < 4L || is.na(sd_val) || sd_val < 1e-10) {
-        add_issue(
+        issues[[length(issues) + 1L]] <- make_issue(
           ev, "error", "zero_variance",
           sprintf("Trait '%s' has near-zero variance or < 4 observations.", tr)
         )
       } else {
         if (pct_na > 10) {
-          add_issue(
+          issues[[length(issues) + 1L]] <- make_issue(
             ev, "warning", "high_missingness",
             sprintf("Trait '%s' has %.1f%% missing values (%d plot(s)).", tr, pct_na, n_na)
           )
         }
         if (!is.na(skew_val) && abs(skew_val) > 1.5) {
-          add_issue(
+          issues[[length(issues) + 1L]] <- make_issue(
             ev, "warning", "high_skewness",
             sprintf("Trait '%s' is strongly skewed (skewness = %.2f); consider a log or Box-Cox transform.", tr, skew_val)
           )
         }
         if (n_out > 0L) {
-          add_issue(
+          issues[[length(issues) + 1L]] <- make_issue(
             ev, "warning", "extreme_outliers",
             sprintf("Trait '%s' has %d extreme outlier(s) beyond %.1f x IQR.", tr, n_out, outlier_mult)
           )

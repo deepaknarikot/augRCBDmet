@@ -1,7 +1,10 @@
 bibentry(
   bibtype  = "Manual",
-  title    = "augRCBDmet: Augmented RCBD Multi-Environment Trial Analysis and GGE Biplots",
-  author   = person("Deepak Babu", "N", email = "deepaknarikot666@gmail.com", role = c("aut", "cre")),
+  title    = "Single- and Multi-Environment Augmented RCBD Analysis",
+  author   = c(
+    person("Deepak", "Babu N", email = "deepaknarikot666@gmail.com", role = c("aut", "cre")),
+    person("Debjyoti", "Sen Gupta", email = "debgpb@gmail.com", role = "aut")
+  ),
   year     = "2026",
   note     = "R package version 0.1.0",
   doi      = "10.5281/zenodo.25638248",

@@ -1,5 +1,5 @@
 Package: augRCBDmet
-Title: Single- and Multi-Environment Augmented RCBD Analysis
+Title: Single- And Multi-Environment Augmented RCBD Analysis
 Version: 0.1.0
 Authors@R: c(
     person(given = "Deepak", family = "Babu N", email = "deepaknarikot666@gmail.com", role = c("aut", "cre")),

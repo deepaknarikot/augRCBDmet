@@ -1,11 +1,11 @@
-\# augRCBDmet
+# augRCBDmet
 
 
 
 <!-- badges: start -->
 
 [![DOI](https://zenodo.org/badge/DOI/10.5281/zenodo.25638248.svg)](https://doi.org/10.5281/zenodo.25638248)
-\[!\[R-CMD-check](https://github.com/deepaknarikot/augRCBDmet/actions/workflows/R-CMD-check.yaml/badge.svg)](https://github.com/deepaknarikot/augRCBDmet/actions/workflows/R-CMD-check.yaml)
+[![R-CMD-check](https://github.com/deepaknarikot/augRCBDmet/actions/workflows/R-CMD-check.yaml/badge.svg)](https://github.com/deepaknarikot/augRCBDmet/actions/workflows/R-CMD-check.yaml)
 
 <!-- badges: end -->
 
