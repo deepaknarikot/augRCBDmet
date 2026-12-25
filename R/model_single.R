@@ -313,7 +313,7 @@ summary.aug_single <- function(object, trait = NULL, top_n = 10L, ...) {
   grid$pred <- stats::predict(fit_ta, newdata = grid)
   adj_vec <- tapply(grid$pred, grid$trt, mean)
   raw_vec <- tapply(sub$y, sub$trt, mean)
-  n_vec <- as.integer(tapply(sub$y, sub$trt, length))
+  n_vec <- .named_tapply(sub$y, sub$trt, length, as.integer)
   blk_vec <- tapply(as.character(sub$block), sub$trt, function(z) paste(unique(z), collapse = ","))
   chk_flag <- t_lvls %in% as.character(unique(chk_sub$trt))
 

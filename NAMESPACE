@@ -2,9 +2,13 @@
 
 S3method(print,aug_data)
 S3method(print,aug_diagnosis)
+S3method(print,aug_met)
 S3method(print,aug_single)
+S3method(summary,aug_met)
 S3method(summary,aug_single)
 export(as_aug_data)
 export(diagnose_trial)
+export(fit_aug_met)
 export(fit_aug_single)
+export(get_means)
 export(read_aug)
