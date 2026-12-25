@@ -17,6 +17,7 @@ URL: https://github.com/deepaknarikot/augRCBDmet
 BugReports: https://github.com/deepaknarikot/augRCBDmet/issues
 Imports: 
     cli,
+    grDevices,
     rlang,
     stats,
     utils
