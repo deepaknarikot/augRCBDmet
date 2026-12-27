@@ -278,7 +278,7 @@ summary.aug_single <- function(object, trait = NULL, top_n = 10L, ...) {
 
   df_tst_unadj <- v_n - 1L
   ss_tst_unadj <- if (df_tst_unadj > 0L) {
-    stats::anova(stats::lm(y ~ trt, data = tst_sub))["trt", "Sum Sq"]
+    { m_tst <- stats::lm(y ~ trt, data = tst_sub); sum((stats::fitted(m_tst) - mean(m_tst$model$y))^2) }
   } else {
     0
   }
