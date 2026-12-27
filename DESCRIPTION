@@ -23,6 +23,7 @@ Imports:
     utils
 Suggests: 
     ggplot2,
+    ggrepel,
     knitr,
     lme4,
     officer,

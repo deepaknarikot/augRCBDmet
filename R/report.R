@@ -186,10 +186,14 @@ export_report <- function(fit,
     r <- fit$results[[tr]]
     if (is_met) {
       tables[[paste0(tr, "_EnvSummary")]] <- r$env_summary
-      if (!is.null(r$anova_combined)) {
-        tables[[paste0(tr, "_CombinedANOVA")]] <- r$anova_combined
-      }
+      if (!is.null(r$anova_combined)) tables[[paste0(tr, "_CombinedANOVA")]] <- r$anova_combined
       tables[[paste0(tr, "_VarComp")]] <- r$var_components
+      if (length(r$envs_used) >= 2L && nrow(r$means) >= 3L) {
+        st_obj <- tryCatch(analyze_stability(fit, trait = tr), error = function(e) NULL)
+        if (!is.null(st_obj) && is.data.frame(st_obj$stability)) {
+          tables[[paste0(tr, "_Stability")]] <- st_obj$stability
+        }
+      }
     } else {
       tables[[paste0(tr, "_ANOVA_TrtAdj")]] <- r$anova_trt_adj
       tables[[paste0(tr, "_ANOVA_BlkAdj")]] <- r$anova_blk_adj
@@ -227,8 +231,74 @@ export_report <- function(fit,
     }
   }
 
-  # 3. Publication Word report (optional officer)
-  if ("docx" %in% formats) {
+  # 3. High-DPI Figures (built before Word so docx embeds them)
+  want_plots <- "plots" %in% formats
+  want_docx  <- "docx" %in% formats
+  doc_figures <- list()
+  tmp_pngs <- character(0)
+  on.exit(if (length(tmp_pngs) > 0L) unlink(tmp_pngs), add = TRUE)
+
+  if (want_plots || want_docx) {
+    if (requireNamespace("ggplot2", quietly = TRUE)) {
+      plot_dir <- file.path(out_dir, "plots")
+      if (want_plots) dir.create(plot_dir, showWarnings = FALSE)
+      docx_dpi <- min(as.numeric(dpi), 300)
+      plot_specs <- list()
+
+      for (tr in fit$traits) {
+        if (is_met) {
+          r <- fit$results[[tr]]
+          if (length(r$envs_used) >= 2L && nrow(r$means) >= 3L) {
+            plot_specs[[length(plot_specs) + 1L]] <- list(
+              plot = plot_gge(fit, type = "mean_stability", trait = tr),
+              slug = paste0(.safe_slug(tr), "_GGE_mean_stability"),
+              title = sprintf("Figure: Mean vs. Stability GGE Biplot (%s)", tr),
+              caption = sprintf("Mean performance and stability biplot for %s across %d environments.", tr, length(r$envs_used))
+            )
+            plot_specs[[length(plot_specs) + 1L]] <- list(
+              plot = plot_gge(fit, type = "which_won_where", trait = tr),
+              slug = paste0(.safe_slug(tr), "_GGE_which_won_where"),
+              title = sprintf("Figure: Which-Won-Where GGE Biplot (%s)", tr),
+              caption = sprintf("Polygon which-won-where GGE biplot for %s across %d environments.", tr, length(r$envs_used))
+            )
+          }
+        } else {
+          plot_specs[[length(plot_specs) + 1L]] <- list(
+            plot = .plot_single_means(fit$results[[tr]]),
+            slug = paste0(.safe_slug(tr), "_adjusted_means"),
+            title = sprintf("Figure: Top Adjusted Means (%s)", tr),
+            caption = sprintf("Top adjusted entry means for %s in environment %s.", tr, fit$env)
+          )
+        }
+      }
+
+      for (sp in plot_specs) {
+        disk_path <- NULL
+        if (want_plots) {
+          disk_path <- file.path(plot_dir, paste0(sp$slug, ".", plot_ext))
+          .save_gg(sp$plot, disk_path, plot_ext, dpi)
+          created_files <- c(created_files, disk_path)
+        }
+        if (want_docx) {
+          if (!is.null(disk_path) && tolower(plot_ext) == "png") {
+            img_path <- disk_path
+          } else {
+            img_path <- tempfile(pattern = paste0(sp$slug, "_"), fileext = ".png")
+            .save_gg(sp$plot, img_path, "png", docx_dpi)
+            tmp_pngs <- c(tmp_pngs, img_path)
+          }
+          doc_figures[[length(doc_figures) + 1L]] <- list(
+            title = sp$title, caption = sp$caption, path = img_path
+          )
+        }
+      }
+    } else if (want_plots) {
+      skipped <- c(skipped, "plots (install 'ggplot2' to enable)")
+    }
+  }
+
+  # 4. Complete Publication Word report (tables + embedded figures)
+  if (want_docx) {
     if (requireNamespace("officer", quietly = TRUE)) {
       doc <- officer::read_docx()
       title_str <- if (is_met) {
@@ -238,57 +308,31 @@ export_report <- function(fit,
       }
       doc <- officer::body_add_par(doc, title_str, style = "heading 1")
       for (ln in strsplit(methods_txt, "\n", fixed = TRUE)[[1L]]) {
-        if (nzchar(ln)) {
-          doc <- officer::body_add_par(doc, ln, style = "Normal")
-        }
+        if (nzchar(ln)) doc <- officer::body_add_par(doc, ln, style = "Normal")
       }
+      doc <- officer::body_add_par(doc, "Result Tables", style = "heading 1")
       for (nm in names(tables)) {
         doc <- officer::body_add_par(doc, gsub("_", " ", nm), style = "heading 2")
         tbl_out <- .round_df(tables[[nm]])
         if (nrow(tbl_out) > 200L) {
           tbl_out <- utils::head(tbl_out, 200L)
-          doc <- officer::body_add_par(
-            doc,
-            "Note: Preview truncated to first 200 rows; see CSV/Excel for complete table.",
-            style = "Normal"
-          )
+          doc <- officer::body_add_par(doc, "Note: Preview truncated to first 200 rows; see CSV/Excel for complete table.", style = "Normal")
         }
         doc <- officer::body_add_table(doc, value = tbl_out)
+      }
+      if (length(doc_figures) > 0L) {
+        doc <- officer::body_add_par(doc, "Figures", style = "heading 1")
+        for (fg in doc_figures) {
+          doc <- officer::body_add_par(doc, fg$title, style = "heading 2")
+          doc <- officer::body_add_img(doc, src = fg$path, width = 6.3, height = 4.95)
+          doc <- officer::body_add_par(doc, fg$caption, style = "Normal")
+        }
       }
       f_docx <- file.path(out_dir, "augRCBDmet_report.docx")
       print(doc, target = f_docx)
       created_files <- c(created_files, f_docx)
     } else {
       skipped <- c(skipped, "docx (install 'officer' to enable)")
-    }
-  }
-
-  # 4. High-DPI Figures (optional ggplot2)
-  if ("plots" %in% formats) {
-    if (requireNamespace("ggplot2", quietly = TRUE)) {
-      plot_dir <- file.path(out_dir, "plots")
-      dir.create(plot_dir, showWarnings = FALSE)
-      for (tr in fit$traits) {
-        if (is_met) {
-          r <- fit$results[[tr]]
-          if (length(r$envs_used) >= 2L && nrow(r$means) >= 3L) {
-            p1 <- plot_gge(fit, type = "mean_stability", trait = tr)
-            p2 <- plot_gge(fit, type = "which_won_where", trait = tr)
-            f1 <- file.path(plot_dir, paste0(.safe_slug(tr), "_GGE_mean_stability.", plot_ext))
-            f2 <- file.path(plot_dir, paste0(.safe_slug(tr), "_GGE_which_won_where.", plot_ext))
-            .save_gg(p1, f1, plot_ext, dpi)
-            .save_gg(p2, f2, plot_ext, dpi)
-            created_files <- c(created_files, f1, f2)
-          }
-        } else {
-          p_bar <- .plot_single_means(fit$results[[tr]])
-          f_bar <- file.path(plot_dir, paste0(.safe_slug(tr), "_adjusted_means.", plot_ext))
-          .save_gg(p_bar, f_bar, plot_ext, dpi)
-          created_files <- c(created_files, f_bar)
-        }
-      }
-    } else {
-      skipped <- c(skipped, "plots (install 'ggplot2' to enable)")
     }
   }
 
@@ -329,32 +373,24 @@ export_report <- function(fit,
 
 .save_gg <- function(p, filename, plot_ext, dpi) {
   if (plot_ext == "tiff") {
-    ggplot2::ggsave(
-      filename = filename, plot = p, width = 7, height = 5.5,
-      dpi = dpi, compression = "lzw"
-    )
+    ggplot2::ggsave(filename = filename, plot = p, width = 7.5, height = 5.9,
+                    dpi = dpi, compression = "lzw", bg = "white")
   } else {
-    ggplot2::ggsave(
-      filename = filename, plot = p, width = 7, height = 5.5, dpi = dpi
-    )
+    ggplot2::ggsave(filename = filename, plot = p, width = 7.5, height = 5.9,
+                    dpi = dpi, bg = "white")
   }
 }
 
 .plot_single_means <- function(r) {
   m <- utils::head(r$means, 25L)
   m$trt <- factor(m$trt, levels = rev(m$trt))
-  ggplot2::ggplot(
-    m,
-    ggplot2::aes(x = .data$adj_mean, y = .data$trt, color = .data$type)
-  ) +
-    ggplot2::geom_point(size = 2.8) +
+  ggplot2::ggplot(m, ggplot2::aes(x = .data$adj_mean, y = .data$trt, color = .data$type)) +
+    ggplot2::geom_point(size = 2.6) +
     ggplot2::scale_color_manual(values = c(Check = "#D84315", Test = "#1565C0")) +
-    ggplot2::labs(
-      title = sprintf("Top Adjusted Means: %s", r$trait),
-      x = "Adjusted Mean",
-      y = "Entry",
-      color = "Type"
-    ) +
+    ggplot2::labs(title = sprintf("Top Adjusted Means: %s", r$trait),
+                  x = "Adjusted Mean", y = "Entry", color = "Type") +
     ggplot2::theme_minimal(base_size = 11) +
-    ggplot2::theme(legend.position = "bottom")
+    ggplot2::theme(axis.text.y = ggplot2::element_text(size = 8.5),
+                   plot.background = ggplot2::element_rect(fill = "white", color = NA),
+                   legend.position = "bottom")
 }

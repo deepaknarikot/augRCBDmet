@@ -396,29 +396,63 @@ plot_gge <- function(x,
 
   # Environments and Genotypes layers
   e_seg <- data.frame(x = 0, y = 0, xend = e_df$PC1, yend = e_df$PC2, env = e_df$env)
+  g_lbl_df <- g_df[nzchar(g_df$label), , drop = FALSE]
 
-  p +
+  p <- p +
     ggplot2::geom_segment(
       data = e_seg,
       ggplot2::aes(x = .data$x, y = .data$y, xend = .data$xend, yend = .data$yend),
-      color = "#1565C0", alpha = 0.55, linewidth = 0.5
+      color = "#1565C0", alpha = 0.6, linewidth = 0.55
     ) +
     ggplot2::geom_point(
       data = g_df,
       ggplot2::aes(x = .data$PC1, y = .data$PC2, color = .data$type, shape = .data$type),
       size = 2.4
-    ) +
-    ggplot2::geom_text(
-      data = g_df[nzchar(g_df$label), , drop = FALSE],
-      ggplot2::aes(x = .data$PC1, y = .data$PC2, label = .data$label, color = .data$type),
-      vjust = -0.65, size = 3.0, show.legend = FALSE
-    ) +
-    ggplot2::geom_text(
+    )
+
+  if (requireNamespace("ggrepel", quietly = TRUE)) {
+    if (nrow(g_lbl_df) > 0L) {
+      p <- p + ggrepel::geom_text_repel(
+        data = g_lbl_df,
+        ggplot2::aes(x = .data$PC1, y = .data$PC2, label = .data$label, color = .data$type),
+        size = 2.9, box.padding = 0.25, point.padding = 0.2,
+        segment.color = "grey70", min.segment.length = 0.15,
+        max.overlaps = Inf, seed = 42L, show.legend = FALSE
+      )
+    }
+    p <- p + ggrepel::geom_label_repel(
       data = e_df,
       ggplot2::aes(x = .data$PC1, y = .data$PC2, label = .data$env),
-      color = "#0D47A1", fontface = "bold", vjust = -0.6, size = 3.5
-    ) +
+      color = "#0D47A1",
+      fill = grDevices::adjustcolor("white", alpha.f = 0.88),
+      fontface = "bold", size = 3.3, box.padding = 0.35, point.padding = 0.25,
+      segment.color = "#1565C0", max.overlaps = Inf, seed = 42L, show.legend = FALSE
+    )
+  } else {
+    e_norm <- sqrt(e_df$PC1^2 + e_df$PC2^2)
+    e_span <- max(abs(c(g_df$PC1, g_df$PC2, e_df$PC1, e_df$PC2)), 1)
+    e_lbl <- e_df
+    e_lbl$lx <- e_df$PC1 + ifelse(e_norm > 1e-10, (e_df$PC1 / e_norm) * 0.06 * e_span, 0)
+    e_lbl$ly <- e_df$PC2 + ifelse(e_norm > 1e-10, (e_df$PC2 / e_norm) * 0.06 * e_span, 0.06 * e_span)
+    if (nrow(g_lbl_df) > 0L) {
+      p <- p + ggplot2::geom_text(
+        data = g_lbl_df,
+        ggplot2::aes(x = .data$PC1, y = .data$PC2, label = .data$label, color = .data$type),
+        vjust = -0.7, size = 2.9, check_overlap = TRUE, show.legend = FALSE
+      )
+    }
+    p <- p + ggplot2::geom_text(
+      data = e_lbl,
+      ggplot2::aes(x = .data$lx, y = .data$ly, label = .data$env),
+      color = "#0D47A1", fontface = "bold", size = 3.4, show.legend = FALSE
+    )
+  }
+
+  p +
     ggplot2::scale_color_manual(values = c(Check = "#D84315", Test = "#2E7D32")) +
+    ggplot2::scale_x_continuous(expand = ggplot2::expansion(mult = 0.14)) +
+    ggplot2::scale_y_continuous(expand = ggplot2::expansion(mult = 0.14)) +
+    ggplot2::coord_cartesian(clip = "off") +
     ggplot2::labs(
       title = plot_title,
       subtitle = sprintf("Scaling: %s | SVP: %s", x$meta$scaling, x$meta$svp),
@@ -431,6 +465,7 @@ plot_gge <- function(x,
     ggplot2::theme(
       panel.grid.minor = ggplot2::element_blank(),
       plot.title = ggplot2::element_text(face = "bold"),
+      plot.background = ggplot2::element_rect(fill = "white", color = NA),
       legend.position = "bottom"
     )
 }

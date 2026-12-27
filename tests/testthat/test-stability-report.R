@@ -59,7 +59,12 @@ test_that("write_methods and export_report generate clean subfolder artifacts", 
     expect_true(file.exists(file.path(tmp_dir, "augRCBDmet_report.xlsx")))
   }
   if (requireNamespace("officer", quietly = TRUE)) {
-    expect_true(file.exists(file.path(tmp_dir, "augRCBDmet_report.docx")))
+    f_docx <- file.path(tmp_dir, "augRCBDmet_report.docx")
+    expect_true(file.exists(f_docx))
+    if (requireNamespace("ggplot2", quietly = TRUE)) {
+      doc_files <- utils::unzip(f_docx, list = TRUE)$Name
+      expect_true(any(grepl("^word/media/.*\\.png$", doc_files)))
+    }
   }
   if (requireNamespace("ggplot2", quietly = TRUE)) {
     expect_true(file.exists(file.path(tmp_dir, "plots", "Yield_GGE_mean_stability.png")))
