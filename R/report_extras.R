@@ -465,9 +465,17 @@
   }
   if (requireNamespace("flextable", quietly = TRUE)) {
     nc <- ncol(tbl_out)
-    use_land <- nc >= 10L
+    use_land <- nc >= 9L
     max_w <- if (use_land) 9.4 else 6.5
     fsize <- if (nc >= 10L) 7.5 else if (nc >= 7L) 8.2 else 9.0
+
+    col_chars <- vapply(seq_len(nc), function(j) {
+      vals <- as.character(tbl_out[[j]])
+      vals[is.na(vals)] <- ""
+      max_len <- max(c(nchar(names(tbl_out)[j]), nchar(vals)), na.rm = TRUE)
+      min(max(max_len, 4), 38)
+    }, numeric(1L))
+    col_w <- max_w * (col_chars + 2) / sum(col_chars + 2)
 
     ft <- flextable::flextable(tbl_out)
     ft <- flextable::theme_booktabs(ft)
@@ -477,8 +485,8 @@
     ft <- flextable::padding(ft, padding.top = 2, padding.bottom = 2, padding.left = 3, padding.right = 3, part = "all")
     num_cols <- which(vapply(df, is.numeric, logical(1L)))
     if (length(num_cols) > 0L) ft <- flextable::align(ft, j = num_cols, align = "right", part = "all")
-    ft <- flextable::autofit(ft)
-    ft <- flextable::fit_to_width(ft, max_width = max_w)
+    ft <- flextable::set_table_properties(ft, layout = "fixed")
+    ft <- flextable::width(ft, j = seq_len(nc), width = col_w, unit = "in")
 
     if (use_land) doc <- officer::body_end_section_portrait(doc)
     doc <- flextable::body_add_flextable(doc, value = ft)

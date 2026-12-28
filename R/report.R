@@ -336,13 +336,13 @@ export_report <- function(fit,
         if (is_met) {
           if (length(r$envs_used) >= 2L && nrow(r$means) >= 3L) {
             plot_specs[[length(plot_specs) + 1L]] <- list(
-              plot = plot_gge(fit, type = "mean_stability", trait = tr),
+              plot = plot_gge(fit, type = "mean_stability", trait = tr, label_top = if (nrow(r$means) > 40L) 20L else NULL),
               slug = paste0(.safe_slug(tr), "_GGE_mean_stability"),
               title = sprintf("Figure: Mean vs. Stability GGE Biplot (%s)", tr),
               caption = sprintf("Mean performance and stability biplot for %s across %d environments.", tr, length(r$envs_used))
             )
             plot_specs[[length(plot_specs) + 1L]] <- list(
-              plot = plot_gge(fit, type = "which_won_where", trait = tr),
+              plot = plot_gge(fit, type = "which_won_where", trait = tr, label_top = if (nrow(r$means) > 40L) 20L else NULL),
               slug = paste0(.safe_slug(tr), "_GGE_which_won_where"),
               title = sprintf("Figure: Which-Won-Where GGE Biplot (%s)", tr),
               caption = sprintf("Polygon which-won-where GGE biplot for %s across %d environments.", tr, length(r$envs_used))
