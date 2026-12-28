@@ -1,0 +1,19 @@
+{
+  "title": "augRCBDmet: Single- and Multi-Environment Augmented RCBD Analysis",
+  "upload_type": "software",
+  "license": "MIT",
+  "creators": [
+    {
+      "name": "Babu N, Deepak",
+      "affiliation": "Division of Crop Improvement, ICAR-Indian Institute of Pulses Research, Kanpur, Uttar Pradesh 208024, India"
+    },
+    {
+      "name": "Sen Gupta, Debjyoti",
+      "affiliation": "Division of Crop Improvement, ICAR-Indian Institute of Pulses Research, Kanpur, Uttar Pradesh 208024, India"
+    },
+    {
+      "name": "Kumar, Jitendra",
+      "affiliation": "Division of Crop Improvement, ICAR-Indian Institute of Pulses Research, Kanpur, Uttar Pradesh 208024, India"
+    }
+  ]
+}
