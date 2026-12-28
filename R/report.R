@@ -106,10 +106,11 @@ write_methods <- function(fit) {
 #' Export a Complete Subfolder Report Bundle (CSV, Excel, Word, and Plots)
 #'
 #' Writes a self-contained results subfolder containing clean CSV matrices,
-#' auto-drafted manuscript text (`methods_and_results.txt`), a Markdown summary,
-#' and—when optional packages are installed—a formatted multi-sheet Excel
-#' workbook (`'openxlsx2'`), a Word document (`'officer'`), and publication-grade
-#' PNG or 600 DPI LZW-compressed TIFF figures (`'ggplot2'`).
+#' auto-drafted manuscript text (`methods_and_results.txt`), and—when optional
+#' packages are installed—a formatted multi-sheet Excel workbook (`'openxlsx2'`),
+#' a publication-grade Word document (`'officer'` and optional `'flextable'`)
+#' embedding all summary tables, figures, and a warnings log, plus high-DPI PNG
+#' or LZW-compressed TIFF figures (`'ggplot2'` and optional `'ggrepel'`).
 #'
 #' @param fit An `"aug_single"` or `"aug_met"` object.
 #' @param out_dir Character path to a dedicated output subfolder (created if it
@@ -121,10 +122,17 @@ write_methods <- function(fit) {
 #'   `600` for journal TIFF submission).
 #' @param overwrite Logical; if `FALSE` (default) and `out_dir` already exists
 #'   and is non-empty, aborts to prevent accidental overwrites.
+#' @param grouping Pairwise mean-comparison grouping letters for single-environment
+#'   adjusted means: `"auto"` (LSD letters in single-trait mode), `"lsd"`,
+#'   `"tukey"`, or `"none"`.
+#' @param round_digits Integer decimal places for general table rounding
+#'   (default `getOption("augRCBDmet.round.digits", 2L)`). F-values, t-ratios,
+#'   and p-values are retained to at least 3 decimal places.
 #'
 #' @return Invisibly returns a list containing `$out_dir`, `$files` (vector of
-#'   created file paths), and `$skipped` (any optional formats skipped due to
-#'   missing suggested packages).
+#'   created file paths), `$skipped` (any optional formats skipped due to
+#'   missing suggested packages), and `$warnings` (character vector of warnings
+#'   logged during report generation).
 #' @export
 #'
 #' @examples
@@ -143,7 +151,9 @@ export_report <- function(fit,
                           formats = c("csv", "xlsx", "docx", "plots"),
                           plot_ext = c("png", "tiff"),
                           dpi = 300,
-                          overwrite = FALSE) {
+                          overwrite = FALSE,
+                          grouping = c("auto", "lsd", "tukey", "none"),
+                          round_digits = getOption("augRCBDmet.round.digits", 2L)) {
   if (!inherits(fit, c("aug_single", "aug_met"))) {
     cli::cli_abort("{.arg fit} must be an {.cls aug_single} or {.cls aug_met} object.")
   }
@@ -152,6 +162,7 @@ export_report <- function(fit,
   }
 
   plot_ext <- match.arg(plot_ext)
+  grouping <- match.arg(grouping)
   formats <- unique(match.arg(formats, c("csv", "xlsx", "docx", "plots"), several.ok = TRUE))
 
   if (dir.exists(out_dir) && length(list.files(out_dir)) > 0L && !isTRUE(overwrite)) {
@@ -163,20 +174,63 @@ export_report <- function(fit,
 
   created_files <- character(0)
   skipped <- character(0)
+  warn_log <- .collect_fit_warnings(fit)
 
-  # Always write manuscript text & Markdown summary
   methods_txt <- write_methods(fit)
   f_methods <- file.path(out_dir, "methods_and_results.txt")
   writeLines(methods_txt, f_methods)
   created_files <- c(created_files, f_methods)
 
-  # Collect standard tables for CSV / Excel / Word
   is_met <- inherits(fit, "aug_met")
-  tables <- list(
-    Overview = fit$overview,
-    Means_Wide_BLUE = get_means(fit, what = "blue", wide = TRUE),
-    Means_Long = get_means(fit, what = "blue", wide = FALSE)
-  )
+  tables <- list()
+  tables$Trial_Details <- .build_trial_details(fit)
+  tables$Overview <- fit$overview
+
+  if (!is_met) {
+    tables$ANOVA_TrtAdj_Summary <- .build_multitrait_anova(fit, "anova_trt_adj", digits = round_digits)
+    tables$ANOVA_BlkAdj_Summary <- .build_multitrait_anova(fit, "anova_blk_adj", digits = round_digits)
+    tables$Mean_CV_SED_CD <- .build_mean_cv_sed_cd(fit, digits = round_digits)
+  } else {
+    tables$Stage1_Mean_CV_CD <- .build_mean_cv_sed_cd(fit, digits = round_digits)
+  }
+
+  chk_tbl <- .build_check_stats_table(fit)
+  if (!is.null(chk_tbl)) tables$Check_Statistics <- chk_tbl
+  tables$Descriptive_Statistics <- .build_descriptives_table(fit)
+  gva_tbl <- .build_gva_table(fit)
+  tables$Genetic_Variability <- gva_tbl
+
+  # Adjusted means (with optional LSD / Tukey grouping in single-env mode)
+  use_grp <- if (!is_met && grouping == "auto" && length(fit$traits) == 1L) {
+    "lsd"
+  } else if (!is_met && grouping %in% c("lsd", "tukey")) {
+    grouping
+  } else {
+    "none"
+  }
+
+  if (!is_met && length(fit$traits) == 1L && use_grp != "none") {
+    r1 <- fit$results[[1L]]
+    df_err <- r1$anova_trt_adj$df[nrow(r1$anova_trt_adj)]
+    m_grp <- r1$means
+    m_grp[[paste0("Group_", toupper(use_grp))]] <- .assign_cld(
+      m_grp, r1$sed_cd, df_err, alpha = fit$meta$alpha, method = use_grp
+    )
+    tables$Means_Wide_BLUE <- m_grp
+  } else {
+    w_blue <- get_means(fit, what = "blue", wide = TRUE)
+    if (!is_met && use_grp != "none") {
+      for (tr in fit$traits) {
+        rt <- fit$results[[tr]]
+        df_err <- rt$anova_trt_adj$df[nrow(rt$anova_trt_adj)]
+        clds <- .assign_cld(rt$means, rt$sed_cd, df_err, alpha = fit$meta$alpha, method = use_grp)
+        w_blue[[paste0(tr, "_", toupper(use_grp))]] <- clds[match(w_blue$trt, rt$means$trt)]
+      }
+    }
+    tables$Means_Wide_BLUE <- w_blue
+  }
+  tables$Means_Long <- get_means(fit, what = "blue", wide = FALSE)
+
   if (is_met) {
     tables$Means_Wide_BLUP <- get_means(fit, what = "blup", wide = TRUE)
     tables$Stage1_Env_BLUEs <- get_means(fit, what = "env_blue")
@@ -201,7 +255,7 @@ export_report <- function(fit,
     }
   }
 
-  # 1. CSV exports
+  # 1. CSV exports (complete, including long raw tables)
   if ("csv" %in% formats) {
     csv_dir <- file.path(out_dir, "csv")
     dir.create(csv_dir, showWarnings = FALSE)
@@ -221,7 +275,7 @@ export_report <- function(fit,
         sh <- .unique_sheet_name(nm, used_names)
         used_names <- c(used_names, sh)
         wb$add_worksheet(sheet = sh)
-        wb$add_data(sheet = sh, x = .round_df(tables[[nm]]))
+        wb$add_data(sheet = sh, x = .smart_round_df(tables[[nm]], digits = round_digits))
       }
       f_xlsx <- file.path(out_dir, "augRCBDmet_report.xlsx")
       wb$save(file = f_xlsx)
@@ -231,7 +285,7 @@ export_report <- function(fit,
     }
   }
 
-  # 3. High-DPI Figures (built before Word so docx embeds them)
+  # 3. High-DPI Figures (GVA 3 plots + Frequency Distributions + GGE / Means)
   want_plots <- "plots" %in% formats
   want_docx  <- "docx" %in% formats
   doc_figures <- list()
@@ -245,9 +299,41 @@ export_report <- function(fit,
       docx_dpi <- min(as.numeric(dpi), 300)
       plot_specs <- list()
 
+      # 3A. Three GVA summary plots (PCV/GCV, Heritability, GAM)
+      p_cv  <- .plot_gva_cv(gva_tbl)
+      p_h2  <- .plot_gva_single_bar(
+        gva_tbl, "h2_BS_pct", "h2_Cat",
+        "Broad-Sense Heritability (h2_BS)", "Heritability (%)", c(30, 60),
+        "Dashed reference lines: Low (<30%), Medium (30-60%), High (>60%)"
+      )
+      p_gam <- .plot_gva_single_bar(
+        gva_tbl, "GAM_pct", "GAM_Cat",
+        "Genetic Advance as Percentage of Mean (GAM)", "GAM (%)", c(10, 20),
+        "Dashed reference lines: Low (<10%), Medium (10-20%), High (>20%)"
+      )
+      if (!is.null(p_cv))  plot_specs[[length(plot_specs) + 1L]] <- list(plot = p_cv,  slug = "GVA_PCV_GCV", title = "Figure: Genetic Variability - PCV and GCV", caption = "Phenotypic and genotypic coefficients of variation across analyzed traits.")
+      if (!is.null(p_h2))  plot_specs[[length(plot_specs) + 1L]] <- list(plot = p_h2,  slug = "GVA_Heritability", title = "Figure: Broad-Sense Heritability (h2_BS)", caption = "Broad-sense heritability estimates categorized as Low (<30%), Medium (30-60%), or High (>60%).")
+      if (!is.null(p_gam)) plot_specs[[length(plot_specs) + 1L]] <- list(plot = p_gam, slug = "GVA_GAM", title = "Figure: Genetic Advance as Percentage of Mean (GAM)", caption = "Expected genetic advance as percentage of mean categorized as Low (<10%), Medium (10-20%), or High (>20%).")
+
+      # 3B. Per-trait Frequency Distributions + GGE / Adjusted Means
       for (tr in fit$traits) {
+        r <- fit$results[[tr]]
+        val_col <- if (is_met) "blup" else "adj_mean"
+        sub_txt <- if (is_met) {
+          sprintf("Across-environment BLUPs (%d environments) with replicated check cultivars marked.", length(r$envs_used))
+        } else {
+          sprintf("Environment %s adjusted means with replicated check cultivars marked.", fit$env)
+        }
+        p_frq <- .plot_freq_dist(r$means, tr, value_col = val_col, subtitle_str = sub_txt)
+        if (!is.null(p_frq)) {
+          plot_specs[[length(plot_specs) + 1L]] <- list(
+            plot = p_frq,
+            slug = paste0(.safe_slug(tr), "_frequency_distribution"),
+            title = sprintf("Figure: Frequency Distribution (%s)", tr),
+            caption = sub_txt
+          )
+        }
         if (is_met) {
-          r <- fit$results[[tr]]
           if (length(r$envs_used) >= 2L && nrow(r$means) >= 3L) {
             plot_specs[[length(plot_specs) + 1L]] <- list(
               plot = plot_gge(fit, type = "mean_stability", trait = tr),
@@ -264,7 +350,7 @@ export_report <- function(fit,
           }
         } else {
           plot_specs[[length(plot_specs) + 1L]] <- list(
-            plot = .plot_single_means(fit$results[[tr]]),
+            plot = .plot_single_means(r),
             slug = paste0(.safe_slug(tr), "_adjusted_means"),
             title = sprintf("Figure: Top Adjusted Means (%s)", tr),
             caption = sprintf("Top adjusted entry means for %s in environment %s.", tr, fit$env)
@@ -274,30 +360,37 @@ export_report <- function(fit,
 
       for (sp in plot_specs) {
         disk_path <- NULL
-        if (want_plots) {
-          disk_path <- file.path(plot_dir, paste0(sp$slug, ".", plot_ext))
-          .save_gg(sp$plot, disk_path, plot_ext, dpi)
-          created_files <- c(created_files, disk_path)
-        }
-        if (want_docx) {
-          if (!is.null(disk_path) && tolower(plot_ext) == "png") {
-            img_path <- disk_path
-          } else {
-            img_path <- tempfile(pattern = paste0(sp$slug, "_"), fileext = ".png")
-            .save_gg(sp$plot, img_path, "png", docx_dpi)
-            tmp_pngs <- c(tmp_pngs, img_path)
+        p_warns <- character(0)
+        withCallingHandlers({
+          if (want_plots) {
+            disk_path <- file.path(plot_dir, paste0(sp$slug, ".", plot_ext))
+            .save_gg(sp$plot, disk_path, plot_ext, dpi)
+            created_files <- c(created_files, disk_path)
           }
-          doc_figures[[length(doc_figures) + 1L]] <- list(
-            title = sp$title, caption = sp$caption, path = img_path
-          )
-        }
+          if (want_docx) {
+            if (!is.null(disk_path) && tolower(plot_ext) == "png") {
+              img_path <- disk_path
+            } else {
+              img_path <- tempfile(pattern = paste0(sp$slug, "_"), fileext = ".png")
+              .save_gg(sp$plot, img_path, "png", docx_dpi)
+              tmp_pngs <- c(tmp_pngs, img_path)
+            }
+            doc_figures[[length(doc_figures) + 1L]] <- list(
+              title = sp$title, caption = sp$caption, path = img_path
+            )
+          }
+        }, warning = function(w) {
+          p_warns <- c(p_warns, paste0("[Plot ", sp$slug, "] ", conditionMessage(w)))
+          invokeRestart("muffleWarning")
+        })
+        if (length(p_warns) > 0L) warn_log <- unique(c(warn_log, p_warns))
       }
     } else if (want_plots) {
       skipped <- c(skipped, "plots (install 'ggplot2' to enable)")
     }
   }
 
-  # 4. Complete Publication Word report (tables + embedded figures)
+  # 4. Complete Publication Word report (styled flextables + embedded figures + warnings)
   if (want_docx) {
     if (requireNamespace("officer", quietly = TRUE)) {
       doc <- officer::read_docx()
@@ -307,19 +400,33 @@ export_report <- function(fit,
         sprintf("Single-Environment Augmented RCBD Report: %s (augRCBDmet)", fit$env)
       }
       doc <- officer::body_add_par(doc, title_str, style = "heading 1")
+
       for (ln in strsplit(methods_txt, "\n", fixed = TRUE)[[1L]]) {
-        if (nzchar(ln)) doc <- officer::body_add_par(doc, ln, style = "Normal")
+        if (!nzchar(ln)) next
+        st_ln <- if (ln %in% c("Materials & Methods", "Results Summary")) "heading 2" else "Normal"
+        doc <- officer::body_add_par(doc, ln, style = st_ln)
       }
+
+      # Omit bulky long-format raw dumps from Word (still saved in CSV & Excel)
+      word_skip <- c("Means_Long", "Stage1_Env_BLUEs")
+      if (!is_met && length(fit$traits) > 1L) {
+        word_skip <- c(word_skip, paste0(fit$traits, "_ANOVA_TrtAdj"),
+                       paste0(fit$traits, "_ANOVA_BlkAdj"), paste0(fit$traits, "_SED_CD"))
+      }
+
       doc <- officer::body_add_par(doc, "Result Tables", style = "heading 1")
-      for (nm in names(tables)) {
+      for (nm in setdiff(names(tables), word_skip)) {
         doc <- officer::body_add_par(doc, gsub("_", " ", nm), style = "heading 2")
-        tbl_out <- .round_df(tables[[nm]])
-        if (nrow(tbl_out) > 200L) {
-          tbl_out <- utils::head(tbl_out, 200L)
-          doc <- officer::body_add_par(doc, "Note: Preview truncated to first 200 rows; see CSV/Excel for complete table.", style = "Normal")
+        doc <- .add_word_table(doc, tables[[nm]], digits = round_digits)
+        if (grepl("ANOVA_.*Summary", nm)) {
+          doc <- officer::body_add_par(
+            doc,
+            "Significance codes: *** p < 0.001; ** p < 0.01; * p < 0.05; ns: non-significant. Values show Mean Square (p-value).",
+            style = "Normal"
+          )
         }
-        doc <- officer::body_add_table(doc, value = tbl_out)
       }
+
       if (length(doc_figures) > 0L) {
         doc <- officer::body_add_par(doc, "Figures", style = "heading 1")
         for (fg in doc_figures) {
@@ -328,6 +435,18 @@ export_report <- function(fit,
           doc <- officer::body_add_par(doc, fg$caption, style = "Normal")
         }
       }
+
+      doc <- officer::body_add_par(doc, "Warnings and Diagnostic Log", style = "heading 1")
+      if (length(warn_log) == 0L) {
+        doc <- officer::body_add_par(
+          doc,
+          "No warnings were generated during model fitting, genetic variability analysis, or plotting.",
+          style = "Normal"
+        )
+      } else {
+        for (wl in warn_log) doc <- officer::body_add_par(doc, paste0("- ", wl), style = "Normal")
+      }
+
       f_docx <- file.path(out_dir, "augRCBDmet_report.docx")
       print(doc, target = f_docx)
       created_files <- c(created_files, f_docx)
@@ -339,7 +458,8 @@ export_report <- function(fit,
   invisible(list(
     out_dir = out_dir,
     files = created_files,
-    skipped = skipped
+    skipped = skipped,
+    warnings = warn_log
   ))
 }
 
@@ -362,13 +482,7 @@ export_report <- function(fit,
 }
 
 .round_df <- function(df, digits = 3L) {
-  out <- as.data.frame(df, stringsAsFactors = FALSE)
-  for (nm in names(out)) {
-    if (is.numeric(out[[nm]]) && !is.integer(out[[nm]])) {
-      out[[nm]] <- round(out[[nm]], digits)
-    }
-  }
-  out
+  .smart_round_df(df, digits = digits)
 }
 
 .save_gg <- function(p, filename, plot_ext, dpi) {

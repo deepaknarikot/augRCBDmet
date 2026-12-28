@@ -424,6 +424,22 @@ summary.aug_single <- function(object, trait = NULL, top_n = 10L, ...) {
     shapiro_resid_p = shap_p
   )
 
+  chk_sub <- sub[sub$is_check, , drop = FALSE]
+  chk_lvls <- sort(unique(as.character(chk_sub$trt)))
+  check_stats <- do.call(rbind, lapply(chk_lvls, function(ck) {
+    vals <- chk_sub$y[as.character(chk_sub$trt) == ck]
+    n_ck <- length(vals)
+    data.frame(
+      check = ck,
+      r = as.integer(n_ck),
+      mean = mean(vals),
+      se = if (n_ck > 1L) stats::sd(vals) / sqrt(n_ck) else NA_real_,
+      min = min(vals),
+      max = max(vals),
+      stringsAsFactors = FALSE
+    )
+  }))
+
   list(
     trait = trait,
     method = method_used,
@@ -432,7 +448,8 @@ summary.aug_single <- function(object, trait = NULL, top_n = 10L, ...) {
     means = means_df,
     sed_cd = sed_cd,
     gva = gva,
-    descriptives = descriptives
+    descriptives = descriptives,
+    check_stats = check_stats
   )
 }
 

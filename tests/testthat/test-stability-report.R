@@ -70,3 +70,23 @@ test_that("write_methods and export_report generate clean subfolder artifacts", 
     expect_true(file.exists(file.path(tmp_dir, "plots", "Yield_GGE_mean_stability.png")))
   }
 })
+
+test_that("export_report includes trial details, check stats, GVA, frequency plots, and CLD grouping", {
+  df <- make_stab_met()
+  fit_s <- fit_aug_single(df[df$Env == "E1", ], traits = "Yield")
+  tmp_dir <- tempfile("aug_rep_single_")
+  on.exit(unlink(tmp_dir, recursive = TRUE), add = TRUE)
+
+  res <- export_report(fit_s, out_dir = tmp_dir, formats = c("csv", "docx", "plots"), grouping = "lsd")
+  expect_true(file.exists(file.path(tmp_dir, "csv", "Trial_Details.csv")))
+  expect_true(file.exists(file.path(tmp_dir, "csv", "Check_Statistics.csv")))
+  expect_true(file.exists(file.path(tmp_dir, "csv", "Descriptive_Statistics.csv")))
+  expect_true(file.exists(file.path(tmp_dir, "csv", "Genetic_Variability.csv")))
+  m_csv <- utils::read.csv(file.path(tmp_dir, "csv", "Means_Wide_BLUE.csv"))
+  expect_true("Group_LSD" %in% names(m_csv))
+
+  if (requireNamespace("officer", quietly = TRUE) && requireNamespace("ggplot2", quietly = TRUE)) {
+    doc_files <- utils::unzip(file.path(tmp_dir, "augRCBDmet_report.docx"), list = TRUE)$Name
+    expect_true(length(grep("^word/media/.*\\.png$", doc_files)) >= 4L)
+  }
+})

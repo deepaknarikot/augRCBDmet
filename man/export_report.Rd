@@ -10,7 +10,9 @@ export_report(
   formats = c("csv", "xlsx", "docx", "plots"),
   plot_ext = c("png", "tiff"),
   dpi = 300,
-  overwrite = FALSE
+  overwrite = FALSE,
+  grouping = c("auto", "lsd", "tukey", "none"),
+  round_digits = getOption("augRCBDmet.round.digits", 2L)
 )
 }
 \arguments{
@@ -29,6 +31,14 @@ does not exist).}
 
 \item{overwrite}{Logical; if \code{FALSE} (default) and \code{out_dir} already exists
 and is non-empty, aborts to prevent accidental overwrites.}
+
+\item{grouping}{Pairwise mean-comparison grouping letters for single-environment
+adjusted means: \code{"auto"} (LSD letters in single-trait mode), \code{"lsd"},
+\code{"tukey"}, or \code{"none"}.}
+
+\item{round_digits}{Integer decimal places for general table rounding
+(default \code{getOption("augRCBDmet.round.digits", 2L)}). F-values, t-ratios,
+and p-values are retained to at least 3 decimal places.}
 }
 \value{
 Invisibly returns a list containing \verb{$out_dir}, \verb{$files} (vector of
