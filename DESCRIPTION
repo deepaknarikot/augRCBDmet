@@ -3,7 +3,13 @@ Title: Single- And Multi-Environment Augmented RCBD Analysis
 Version: 0.1.0
 Authors@R: c(
     person(given = "Deepak", family = "Babu N", email = "deepaknarikot666@gmail.com", role = c("aut", "cre")),
-    person(given = "Debjyoti", family = "Sen Gupta", email = "debgpb@gmail.com", role = "aut")
+    person(given = "Debjyoti", family = "Sen Gupta", email = "debgpb@gmail.com", role = "aut"),
+    person(
+      given = "Jitendra",
+      family = "Kumar",
+      email = "jitendra73@gmail.com",
+      role = "aut"
+    )
   )
 Description: Analyzes single-environment and multi-environment augmented
     randomized complete block designs (RCBD) using Federer's classical ANOVA

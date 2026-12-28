@@ -3,7 +3,8 @@ bibentry(
   title    = "Single- and Multi-Environment Augmented RCBD Analysis",
   author   = c(
     person("Deepak", "Babu N", email = "deepaknarikot666@gmail.com", role = c("aut", "cre")),
-    person("Debjyoti", "Sen Gupta", email = "debgpb@gmail.com", role = "aut")
+    person("Debjyoti", "Sen Gupta", email = "debgpb@gmail.com", role = "aut"),
+    person("Jitendra", "Kumar")
   ),
   year     = "2026",
   note     = "R package version 0.1.0",
