@@ -463,7 +463,7 @@
       style = "Normal"
     )
   }
-  if (requireNamespace("flextable", quietly = TRUE)) {
+  if (requireNamespace("flextable", quietly = TRUE) && nrow(tbl_out) <= 40L) {
     nc <- ncol(tbl_out)
     use_land <- nc >= 9L
     max_w <- if (use_land) 9.4 else 6.5

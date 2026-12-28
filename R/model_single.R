@@ -360,7 +360,7 @@ summary.aug_single <- function(object, trait = NULL, top_n = 10L, ...) {
   ms_test_unadj <- if (df_tst_unadj > 0L) ss_tst_unadj / df_tst_unadj else NA_real_
 
   ms_test_use <- if (gva_source == "adjusted") ms_test_adj else ms_test_unadj
-  grand_mean <- mean(sub$y)
+  grand_mean <- mean(means_df$adj_mean, na.rm = TRUE)
 
   pv <- ms_test_use
   ev <- ms_err
